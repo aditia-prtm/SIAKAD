@@ -107,3 +107,19 @@ function isActiveMenu(string $segment): string
 
     return str_contains($uri, '/modules/' . $segment . '/') ? 'active' : '';
 }
+
+/**
+ * Ubah PDOException (constraint/duplicate/check) menjadi pesan ramah untuk user.
+ */
+function friendlyDbError(PDOException $e, string $default = 'Terjadi kesalahan pada database.'): string
+{
+    $mysqlCode = (int) ($e->errorInfo[1] ?? 0);
+
+    return match ($mysqlCode) {
+        1062 => 'Data duplikat: nilai unik (misalnya username, NIP, NIS, kode, atau kombinasi data) sudah terdaftar.',
+        1451 => 'Data tidak dapat dihapus karena masih digunakan oleh data lain.',
+        1452 => 'Referensi data induk tidak valid atau tidak ditemukan.',
+        3819, 4025 => 'Data melanggar aturan validasi (CHECK constraint) database.',
+        default => $default,
+    };
+}
