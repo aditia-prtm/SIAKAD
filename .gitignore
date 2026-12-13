@@ -1,0 +1,9 @@
+# Konfigurasi lokal
+config/database.php
+.env
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
