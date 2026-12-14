@@ -388,6 +388,47 @@ tbody tr:hover {
     margin: 0;
 }
 
+.password-field {
+    position: relative;
+}
+
+.password-field .form-control {
+    padding-right: 2.75rem;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.45rem;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 0;
+    border-radius: 6px;
+}
+
+.password-toggle svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    display: block;
+}
+
+.password-toggle [hidden] {
+    display: none;
+}
+
+.password-toggle:hover {
+    color: var(--text);
+    background: #f1f5f9;
+}
+
 /* Footer */
 .footer {
     background: var(--surface);

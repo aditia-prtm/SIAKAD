@@ -77,7 +77,7 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
                         <?php foreach ($siswaList as $s): ?>
                             <tr>
                                 <td><code><?= e($s['nis']) ?></code></td>
-                                <td><strong><?= e($s['nama_siswa']) ?></strong></td>
+                                <td><a href="<?= e(url('modules/siswa/detail.php?id=' . $s['id_siswa'])) ?>"><strong><?= e($s['nama_siswa']) ?></strong></a></td>
                                 <td><?= e($s['tahun_masuk']) ?></td>
                                 <td><span class="badge <?= e(badgeStatusSiswa($s['status_siswa'])) ?>"><?= e($s['status_siswa']) ?></span></td>
                             </tr>
