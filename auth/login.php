@@ -10,7 +10,7 @@ if (isLoggedIn()) {
     redirect('index.php');
 }
 
-$pageTitle = 'Login';
+$pageTitle = 'Masuk';
 $username = '';
 $error = '';
 
@@ -50,73 +50,113 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-require_once dirname(__DIR__) . '/includes/header.php';
+$flash = getFlash();
 ?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= e($pageTitle) ?> &mdash; <?= e(APP_NAME) ?> <?= e(SCHOOL_NAME) ?></title>
+    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+</head>
+<body>
+<main class="login-page">
+    <section class="login-hero" aria-label="Informasi Sekolah">
+        <img
+            src="<?= e(url('assets/img/school-dummy.jpg')) ?>"
+            alt="Ilustrasi gedung sekolah <?= e(SCHOOL_NAME) ?>"
+            class="login-hero-img"
+            width="340"
+            height="340"
+        >
+        <h2 class="login-hero-title">Selamat Datang</h2>
+        <p class="login-hero-desc">
+            <?= e(APP_NAME) ?> <?= e(SCHOOL_NAME) ?> membantu pengelolaan data siswa, guru, kelas, pengajaran, dan nilai secara terpusat.
+        </p>
+    </section>
 
-<div class="auth-wrapper">
-    <div class="card auth-card">
-        <h1 class="page-title" style="margin-bottom: 0.25rem;">Masuk SIAKAD</h1>
-        <p class="page-subtitle" style="margin-bottom: 1.25rem;">Gunakan akun admin, guru, atau siswa.</p>
-
-        <?php if ($error !== ''): ?>
-            <div class="alert alert-danger" role="alert"><?= e($error) ?></div>
-        <?php endif; ?>
-
-        <form method="post" action="">
-            <div class="form-group">
-                <label for="username" class="form-label">Username</label>
-                <input
-                    type="text"
-                    id="username"
-                    name="username"
-                    class="form-control"
-                    value="<?= e($username) ?>"
-                    placeholder="Contoh: admin01 / guru01 / siswa2026001"
-                    required
-                    autofocus
-                >
+    <section class="login-panel" aria-label="Form Masuk">
+        <div class="login-box">
+            <div class="login-brand">
+                <span class="login-brand-tag">SIAKAD</span>
+                <span><?= e(SCHOOL_NAME) ?></span>
             </div>
+            <h1 class="login-title">Masuk ke <?= e(SCHOOL_NAME) ?></h1>
 
-            <div class="form-group">
-                <label for="password" class="form-label">Password</label>
-                <div class="password-field">
-                    <input
-                        type="password"
-                        id="password"
-                        name="password"
-                        class="form-control"
-                        placeholder="Masukkan password"
-                        required
-                    >
-                    <button
-                        type="button"
-                        class="password-toggle"
-                        data-toggle-password="password"
-                        aria-label="Tampilkan atau sembunyikan password"
-                        aria-pressed="false"
-                    >
-                        <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                        </svg>
-                        <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
-                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-                            <line x1="1" y1="1" x2="23" y2="23"/>
-                        </svg>
-                    </button>
+            <?php if ($flash !== null): ?>
+                <div class="alert alert-<?= e($flash['type']) ?>" role="alert">
+                    <?= e($flash['message']) ?>
                 </div>
+            <?php endif; ?>
+
+            <?php if ($error !== ''): ?>
+                <div class="alert alert-danger" role="alert"><?= e($error) ?></div>
+            <?php endif; ?>
+
+            <form method="post" action="">
+                <div class="form-group">
+                    <label for="username" class="form-label">Username *</label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        class="form-control"
+                        value="<?= e($username) ?>"
+                        placeholder="Contoh: admin01 / guru01 / siswa2026001"
+                        required
+                        autofocus
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password" class="form-label">Password *</label>
+                    <div class="password-field">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control"
+                            placeholder="Masukkan password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            class="password-toggle"
+                            data-toggle-password="password"
+                            aria-label="Tampilkan atau sembunyikan password"
+                            aria-pressed="false"
+                        >
+                            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+                                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+                                <line x1="1" y1="1" x2="23" y2="23"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-login">
+                    <span>Masuk</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                        <polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                </button>
+            </form>
+
+            <div class="auth-hint">
+                <strong>Akun demo:</strong><br>
+                Admin: <code>admin01</code> &bull; Guru: <code>guru01</code> &bull; Siswa: <code>siswa2026001</code><br>
+                Password: <code>password123</code>
             </div>
-
-            <button type="submit" class="btn w-full">Masuk</button>
-        </form>
-
-        <div class="auth-hint">
-            <strong>Akun demo (setelah reset password demo):</strong><br>
-            Admin: <code>admin01</code> &bull; Guru: <code>guru01</code> &bull; Siswa: <code>siswa2026001</code><br>
-            Password: <code>password123</code>
         </div>
-    </div>
-</div>
-
-<?php require_once dirname(__DIR__) . '/includes/footer.php'; ?>
+    </section>
+</main>
+<script src="<?= e(url('assets/js/app.js')) ?>"></script>
+</body>
+</html>

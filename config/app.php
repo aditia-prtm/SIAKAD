@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 define('APP_NAME', 'SIAKAD Sekolah');
-define('SCHOOL_NAME', 'SMA Nusantara');
+define('SCHOOL_NAME', 'SMAN 0 Palembang');
 define('DEFAULT_SEMESTER', 1);
 
 // Bobot nilai akhir (sesuai Q13 di db/DML_Progres3.sql)
