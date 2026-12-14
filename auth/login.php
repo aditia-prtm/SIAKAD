@@ -12,6 +12,7 @@ if (isLoggedIn()) {
 
 $pageTitle = 'Masuk';
 $username = '';
+$password = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -117,6 +118,7 @@ $flash = getFlash();
                             id="password"
                             name="password"
                             class="form-control"
+                            value="<?= e($password) ?>"
                             placeholder="Masukkan password"
                             required
                         >
