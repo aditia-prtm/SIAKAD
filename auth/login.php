@@ -59,22 +59,16 @@ $flash = getFlash();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle) ?> &mdash; <?= e(APP_NAME) ?> <?= e(SCHOOL_NAME) ?></title>
-    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+    <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>?v=<?= filemtime(dirname(__DIR__) . '/assets/css/style.css') ?>">
 </head>
 <body>
 <main class="login-page">
-    <section class="login-hero" aria-label="Informasi Sekolah">
+    <section class="login-hero" aria-label="Foto Sekolah">
         <img
-            src="<?= e(url('assets/img/school-dummy.jpg')) ?>"
-            alt="Ilustrasi gedung sekolah <?= e(SCHOOL_NAME) ?>"
+            src="<?= e(url('assets/img/HARVARD.webp')) ?>"
+            alt="Foto gedung <?= e(SCHOOL_NAME) ?>"
             class="login-hero-img"
-            width="340"
-            height="340"
         >
-        <h2 class="login-hero-title">Selamat Datang</h2>
-        <p class="login-hero-desc">
-            <?= e(APP_NAME) ?> <?= e(SCHOOL_NAME) ?> membantu pengelolaan data siswa, guru, kelas, pengajaran, dan nilai secara terpusat.
-        </p>
     </section>
 
     <section class="login-panel" aria-label="Form Masuk">

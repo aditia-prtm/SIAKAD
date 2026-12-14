@@ -547,45 +547,37 @@ td a:hover {
     min-height: 100vh;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: #ffffff;
+    background: #11372a;
 }
 
 .login-hero {
-    background: #11372a;
-    color: #ffffff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 3rem 2.5rem;
+    background: #ffffff;
+    padding: 0;
+    overflow: hidden;
+    position: relative;
+}
+
+.login-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: rgba(17, 55, 42, 0.38);
 }
 
 .login-hero-img {
+    position: relative;
+    z-index: 1;
     width: 100%;
-    max-width: 340px;
-    height: auto;
-    border-radius: 12px;
-    margin-bottom: 2rem;
+    height: 100%;
+    object-fit: cover;
     display: block;
 }
 
-.login-hero-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    margin-bottom: 0.6rem;
-    color: #ffffff;
-}
-
-.login-hero-desc {
-    font-size: 0.94rem;
-    line-height: 1.6;
-    color: #d1e7dd;
-    max-width: 380px;
-}
-
 .login-panel {
-    background: #ffffff;
+    background: #11372a;
+    color: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -603,12 +595,12 @@ td a:hover {
     gap: 0.5rem;
     font-size: 0.85rem;
     font-weight: 600;
-    color: #475569;
+    color: #d1e7dd;
     margin-bottom: 0.75rem;
 }
 
 .login-brand-tag {
-    background: #11372a;
+    background: #d63b32;
     color: #ffffff;
     padding: 0.16rem 0.5rem;
     border-radius: 5px;
@@ -619,7 +611,7 @@ td a:hover {
 .login-title {
     font-size: 1.6rem;
     font-weight: 700;
-    color: #0f172a;
+    color: #ffffff;
     margin-bottom: 1.5rem;
     line-height: 1.25;
 }
@@ -627,11 +619,12 @@ td a:hover {
 .login-box .form-label {
     font-size: 0.86rem;
     font-weight: 600;
-    color: #1e293b;
+    color: #e2f0ea;
 }
 
 .login-box .form-control {
-    background: #f1f5f9;
+    background: #ffffff;
+    color: #0f172a;
     border: 1px solid #cbd5e1;
     padding: 0.68rem 0.85rem;
     border-radius: 6px;
@@ -643,8 +636,8 @@ td a:hover {
 
 .login-box .form-control:focus {
     background: #ffffff;
-    border-color: #11372a;
-    box-shadow: 0 0 0 3px rgba(17, 55, 42, 0.16);
+    border-color: #d1e7dd;
+    box-shadow: 0 0 0 3px rgba(209, 231, 221, 0.28);
 }
 
 .btn-login {
@@ -669,15 +662,27 @@ td a:hover {
     background: #b92d25;
 }
 
-.btn-login:focus-visible,
+.btn-login:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
 .password-toggle:focus-visible {
     outline: 2px solid #11372a;
     outline-offset: 2px;
 }
 
 .login-box .auth-hint {
-    color: #475569;
-    line-height: 1.6;
+    color: #d1e7dd;
+    border-top-color: rgba(255, 255, 255, 0.18);
+    line-height: 1.7;
+}
+
+.login-box .auth-hint code {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
 }
 
 @media (max-width: 860px) {
@@ -747,12 +752,14 @@ td a:hover {
     }
 
     .login-hero {
-        padding: 2rem 1.5rem;
+        height: 220px;
+        padding: 0;
     }
 
     .login-hero-img {
-        max-width: 220px;
-        margin-bottom: 1.25rem;
+        width: 100%;
+        height: 100%;
+        margin: 0;
     }
 
     .login-panel {
