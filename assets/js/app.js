@@ -28,4 +28,43 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    // Toggle menu mobile (hamburger)
+    const navToggle = document.getElementById('nav-toggle');
+    const navMenu = document.getElementById('nav-menu');
+    if (navToggle && navMenu) {
+        navToggle.addEventListener('click', () => {
+            const isOpen = navMenu.classList.toggle('is-open');
+            navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+    }
+
+    // Dropdown Data Master (klik & Escape)
+    const dropdownToggles = document.querySelectorAll('.nav-dropdown-toggle');
+    const closeAllDropdowns = () => {
+        dropdownToggles.forEach((t) => {
+            t.setAttribute('aria-expanded', 'false');
+            const menu = t.nextElementSibling;
+            if (menu) menu.hidden = true;
+        });
+    };
+
+    dropdownToggles.forEach((toggle) => {
+        toggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const menu = toggle.nextElementSibling;
+            if (!menu) return;
+            const willOpen = menu.hidden;
+            closeAllDropdowns();
+            menu.hidden = !willOpen;
+            toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+    });
+
+    document.addEventListener('click', closeAllDropdowns);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeAllDropdowns();
+        }
+    });
 });
