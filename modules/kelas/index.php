@@ -34,21 +34,30 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $kelasList = $stmt->fetchAll();
 
+$groupedKelas = [];
+if ($q === '') {
+    foreach ($kelasList as $row) {
+        $parts = explode('-', (string) $row['nama_kelas'], 2);
+        $tingkat = count($parts) > 1 && trim($parts[0]) !== '' ? 'Tingkat ' . trim($parts[0]) : 'Lainnya';
+        $groupedKelas[$tingkat][] = $row;
+    }
+}
+
 require_once dirname(__DIR__, 2) . '/includes/header.php';
 ?>
 
 <div class="page-header">
     <div>
         <h1 class="page-title">Data Kelas</h1>
-        <p class="page-subtitle">Daftar kelas, wali kelas, dan jumlah siswa (Q02).</p>
+        <p class="page-subtitle">Daftar kelas, wali kelas, dan jumlah siswa (Q02)<?= $q === '' ? ' dikelompokkan berdasarkan tingkat.' : '.' ?></p>
     </div>
     <?php if ($isAdmin): ?>
         <a href="<?= e(url('modules/kelas/create.php')) ?>" class="btn">+ Tambah Kelas</a>
     <?php endif; ?>
 </div>
 
-<div class="card">
-    <div class="toolbar">
+<div class="card" style="margin-bottom: 1rem;">
+    <div class="toolbar" style="margin-bottom: 0;">
         <form method="get" action="" class="search-form">
             <input type="text" name="q" class="form-control" style="width: 260px;" value="<?= e($q) ?>" placeholder="Cari kelas, tahun ajaran, atau wali...">
             <button type="submit" class="btn btn-sm">Cari</button>
@@ -58,23 +67,71 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
         </form>
         <span class="page-subtitle">Total: <strong><?= count($kelasList) ?></strong> kelas</span>
     </div>
+</div>
 
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Nama Kelas</th>
-                    <th>Tahun Ajaran</th>
-                    <th>Wali Kelas</th>
-                    <th>Jumlah Siswa</th>
-                    <th>Pengajaran</th>
-                    <th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($kelasList)): ?>
-                    <tr><td colspan="6">Data kelas tidak ditemukan.</td></tr>
-                <?php else: ?>
+<?php if (empty($kelasList)): ?>
+    <div class="card">Data kelas tidak ditemukan.</div>
+<?php elseif ($q === ''): ?>
+    <?php foreach ($groupedKelas as $tingkat => $items): ?>
+        <section class="card" style="margin-bottom: 1rem;">
+            <div class="toolbar" style="margin-bottom: 0.75rem;">
+                <h2 class="card-title" style="margin-bottom: 0;"><?= e($tingkat) ?></h2>
+                <span class="badge badge-info"><?= count($items) ?> kelas</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nama Kelas</th>
+                            <th>Tahun Ajaran</th>
+                            <th>Wali Kelas</th>
+                            <th>Jumlah Siswa</th>
+                            <th>Pengajaran</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($items as $row): ?>
+                            <tr>
+                                <td><strong><?= e($row['nama_kelas']) ?></strong></td>
+                                <td><?= e($row['tahun_ajaran']) ?></td>
+                                <td><?= e($row['wali_kelas']) ?></td>
+                                <td><?= e($row['jumlah_siswa']) ?> siswa</td>
+                                <td><?= e($row['jumlah_pengajaran']) ?> mapel</td>
+                                <td>
+                                    <div class="actions">
+                                        <a href="<?= e(url('modules/kelas/detail.php?id=' . $row['id_kelas'])) ?>" class="btn btn-sm btn-outline">Detail</a>
+                                        <?php if ($isAdmin): ?>
+                                            <a href="<?= e(url('modules/kelas/edit.php?id=' . $row['id_kelas'])) ?>" class="btn btn-sm btn-outline">Edit</a>
+                                            <form method="post" action="<?= e(url('modules/kelas/delete.php')) ?>" style="display:inline;">
+                                                <input type="hidden" name="id_kelas" value="<?= e($row['id_kelas']) ?>">
+                                                <button type="submit" class="btn btn-sm btn-danger" data-confirm="Hapus kelas <?= e($row['nama_kelas']) ?>?">Hapus</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    <?php endforeach; ?>
+<?php else: ?>
+    <div class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Nama Kelas</th>
+                        <th>Tahun Ajaran</th>
+                        <th>Wali Kelas</th>
+                        <th>Jumlah Siswa</th>
+                        <th>Pengajaran</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
                     <?php foreach ($kelasList as $row): ?>
                         <tr>
                             <td><strong><?= e($row['nama_kelas']) ?></strong></td>
@@ -96,10 +153,10 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
                             </td>
                         </tr>
                     <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
+<?php endif; ?>
 
 <?php require_once dirname(__DIR__, 2) . '/includes/footer.php'; ?>

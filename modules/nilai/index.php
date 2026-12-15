@@ -16,16 +16,22 @@ $filterKelas = (int) ($_GET['kelas'] ?? 0);
 $filterMapel = (int) ($_GET['mapel'] ?? 0);
 $filterJenis = trim((string) ($_GET['jenis'] ?? ''));
 $filterSem   = (int) ($_GET['semester'] ?? 0);
+$viewAll     = (string) ($_GET['view'] ?? '') === 'all';
 
-$hasDetailFilter = $q !== '' || $filterKelas > 0 || $filterMapel > 0 || $filterJenis !== '' || $filterSem > 0;
+$hasSearchOrSubFilter = $q !== '' || $filterMapel > 0 || $filterJenis !== '' || $filterSem > 0 || $viewAll;
+$hasDetailFilter = $hasSearchOrSubFilter;
+$isKelasMapelStep = $canEdit && $filterKelas > 0 && !$hasSearchOrSubFilter;
 
 $kelasOptions = $canEdit ? $pdo->query('SELECT id_kelas, nama_kelas FROM kelas ORDER BY nama_kelas')->fetchAll() : [];
 $mapelOptions = $canEdit ? $pdo->query('SELECT id_mapel, nama_mapel FROM mapel ORDER BY nama_mapel')->fetchAll() : [];
 
-$groupedByKelas = [];
+$kelasSummary = [];
+$kelasMapelList = [];
+$selectedKelasName = '';
 $nilaiList = [];
 $siswaGrouped = [];
 $siswaSem = 1;
+$totalEntriAll = 0;
 
 if ($role === 'siswa') {
     $siswaSem = in_array($filterSem, [1, 2], true) ? $filterSem : 1;
@@ -44,44 +50,66 @@ if ($role === 'siswa') {
     ");
     $stmtS->execute([(int) $user['profile_id'], $siswaSem]);
     $siswaGrouped = $stmtS->fetchAll();
-} elseif (!$hasDetailFilter) {
-    // Tampilan awal: kelompokkan berdasarkan Kelas -> Mata Pelajaran agar tidak membanjiri layar
-    $sqlGroup = '
+} elseif ($filterKelas === 0 && !$hasSearchOrSubFilter) {
+    // Level 1: Ringkasan per Kelas agar tidak langsung membanjiri layar
+    $sqlKelas = '
         SELECT k.id_kelas, k.nama_kelas, k.tahun_ajaran,
-               m.id_mapel, m.kode_mapel, m.nama_mapel,
+               w.nama_guru AS wali_kelas,
+               COUNT(DISTINCT p.id_mapel) AS jumlah_mapel,
+               COUNT(n.id_nilai) AS jumlah_entri,
+               ROUND(AVG(n.skor), 2) AS rata_rata
+        FROM kelas k
+        JOIN guru w ON w.id_guru = k.id_guru_wali
+        LEFT JOIN pengajaran p ON p.id_kelas = k.id_kelas
+    ';
+    $kelasParams = [];
+    if ($role === 'guru') {
+        $sqlKelas .= ' AND p.id_guru = ?';
+        $kelasParams[] = (int) $user['profile_id'];
+    }
+    $sqlKelas .= '
+        LEFT JOIN nilai n ON n.id_pengajaran = p.id_pengajaran
+        GROUP BY k.id_kelas, k.nama_kelas, k.tahun_ajaran, w.nama_guru
+    ';
+    if ($role === 'guru') {
+        $sqlKelas .= ' HAVING COUNT(p.id_pengajaran) > 0';
+    }
+    $sqlKelas .= ' ORDER BY k.tahun_ajaran DESC, k.nama_kelas';
+
+    $stmtK = $pdo->prepare($sqlKelas);
+    $stmtK->execute($kelasParams);
+    $kelasSummary = $stmtK->fetchAll();
+    $totalEntriAll = array_sum(array_map(static fn($r) => (int) $r['jumlah_entri'], $kelasSummary));
+} elseif ($isKelasMapelStep) {
+    // Level 2: Daftar Mata Pelajaran di kelas terpilih
+    $stmtKN = $pdo->prepare('SELECT nama_kelas FROM kelas WHERE id_kelas = ?');
+    $stmtKN->execute([$filterKelas]);
+    $selectedKelasName = (string) ($stmtKN->fetchColumn() ?: '');
+
+    $sqlGroup = '
+        SELECT m.id_mapel, m.kode_mapel, m.nama_mapel,
                g.nama_guru,
                COUNT(n.id_nilai) AS jumlah_entri,
                COUNT(DISTINCT n.id_siswa) AS jumlah_siswa,
                ROUND(AVG(n.skor), 2) AS rata_rata
         FROM pengajaran p
-        JOIN kelas k ON k.id_kelas = p.id_kelas
         JOIN mapel m ON m.id_mapel = p.id_mapel
         JOIN guru g  ON g.id_guru  = p.id_guru
         LEFT JOIN nilai n ON n.id_pengajaran = p.id_pengajaran
+        WHERE p.id_kelas = ?
     ';
-    $groupParams = [];
+    $groupParams = [$filterKelas];
     if ($role === 'guru') {
-        $sqlGroup .= ' WHERE p.id_guru = ?';
+        $sqlGroup .= ' AND p.id_guru = ?';
         $groupParams[] = (int) $user['profile_id'];
     }
     $sqlGroup .= '
-        GROUP BY k.id_kelas, k.nama_kelas, k.tahun_ajaran, m.id_mapel, m.kode_mapel, m.nama_mapel, g.nama_guru
-        ORDER BY k.nama_kelas, m.nama_mapel
+        GROUP BY m.id_mapel, m.kode_mapel, m.nama_mapel, g.nama_guru
+        ORDER BY m.nama_mapel
     ';
     $stmtG = $pdo->prepare($sqlGroup);
     $stmtG->execute($groupParams);
-
-    foreach ($stmtG->fetchAll() as $row) {
-        $kid = (int) $row['id_kelas'];
-        if (!isset($groupedByKelas[$kid])) {
-            $groupedByKelas[$kid] = [
-                'nama_kelas'   => $row['nama_kelas'],
-                'tahun_ajaran' => $row['tahun_ajaran'],
-                'items'        => [],
-            ];
-        }
-        $groupedByKelas[$kid]['items'][] = $row;
-    }
+    $kelasMapelList = $stmtG->fetchAll();
 } else {
     $sql = '
         SELECT n.id_nilai, n.jenis_penilaian, n.skor, n.semester,
@@ -146,16 +174,21 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
         <p class="page-subtitle">
             <?php if ($role === 'siswa'): ?>
                 Rekap nilai Anda per mata pelajaran pada semester <?= e($siswaSem) ?>.
-            <?php elseif (!$hasDetailFilter): ?>
-                Data nilai dikelompokkan per kelas dan mata pelajaran. Pilih kelompok untuk melihat detail nilai.
+            <?php elseif ($isKelasMapelStep): ?>
+                Daftar mata pelajaran di kelas <?= e($selectedKelasName ?: 'terpilih') ?>. Pilih mapel untuk melihat detail nilai.
+            <?php elseif (!$hasSearchOrSubFilter): ?>
+                Data nilai dikelompokkan per kelas. Pilih kelas untuk melihat daftar mata pelajaran.
             <?php else: ?>
                 Menampilkan detail nilai sesuai filter yang dipilih.
             <?php endif; ?>
         </p>
     </div>
     <div class="actions">
-        <?php if ($canEdit && $hasDetailFilter): ?>
-            <a href="<?= e(url('modules/nilai/index.php')) ?>" class="btn btn-sm btn-outline">&larr; Semua Kelompok</a>
+        <?php if ($canEdit && ($isKelasMapelStep || $hasDetailFilter)): ?>
+            <a href="<?= e(url('modules/nilai/index.php')) ?>" class="btn btn-sm btn-outline">&larr; Semua Kelas</a>
+        <?php endif; ?>
+        <?php if ($canEdit && $hasDetailFilter && $filterKelas > 0): ?>
+            <a href="?kelas=<?= e($filterKelas) ?>" class="btn btn-sm btn-outline">&larr; Mapel Kelas Ini</a>
         <?php endif; ?>
         <?php if ($canEdit): ?>
             <a href="<?= e(url('modules/nilai/create.php')) ?>" class="btn btn-sm">+ Input Nilai</a>
@@ -241,65 +274,92 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
             </select>
 
             <button type="submit" class="btn btn-sm">Tampilkan</button>
-            <?php if ($hasDetailFilter): ?>
+            <?php if ($isKelasMapelStep || $hasDetailFilter): ?>
                 <a href="<?= e(url('modules/nilai/index.php')) ?>" class="btn btn-sm btn-outline">Reset</a>
             <?php endif; ?>
         </form>
     </div>
 
-    <?php if (!$hasDetailFilter): ?>
-        <?php if (empty($groupedByKelas)): ?>
+    <?php if ($filterKelas === 0 && !$hasSearchOrSubFilter): ?>
+        <?php if (empty($kelasSummary)): ?>
             <div class="card">Belum ada data pengajaran atau nilai.</div>
         <?php else: ?>
             <div class="grid-2">
-                <?php foreach ($groupedByKelas as $kid => $group): ?>
+                <?php foreach ($kelasSummary as $k): ?>
                     <section class="card">
-                        <div class="toolbar" style="margin-bottom: 0.75rem;">
+                        <div class="toolbar" style="margin-bottom: 0.65rem;">
                             <div>
-                                <h2 class="card-title" style="margin-bottom: 0.1rem;">Kelas <?= e($group['nama_kelas']) ?></h2>
-                                <span class="page-subtitle"><?= e($group['tahun_ajaran']) ?> &bull; <?= count($group['items']) ?> mapel</span>
+                                <h2 class="card-title" style="margin-bottom: 0.1rem;">Kelas <?= e($k['nama_kelas']) ?></h2>
+                                <span class="page-subtitle"><?= e($k['tahun_ajaran']) ?> &bull; Wali: <?= e($k['wali_kelas']) ?></span>
                             </div>
-                            <a href="?kelas=<?= e($kid) ?>" class="btn btn-sm btn-outline">Lihat Semua</a>
+                            <a href="?kelas=<?= e($k['id_kelas']) ?>" class="btn btn-sm btn-outline">Lihat Mapel</a>
                         </div>
-                        <div class="table-wrap">
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>Mapel</th>
-                                        <th>Entri</th>
-                                        <th>Rata-rata</th>
-                                        <th>Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($group['items'] as $item): ?>
-                                        <tr>
-                                            <td>
-                                                <strong><?= e($item['nama_mapel']) ?></strong><br>
-                                                <small class="page-subtitle"><?= e($item['nama_guru']) ?></small>
-                                            </td>
-                                            <td><?= e($item['jumlah_entri']) ?></td>
-                                            <td>
-                                                <?php if ($item['rata_rata'] !== null): ?>
-                                                    <span class="badge <?= (float) $item['rata_rata'] >= 75 ? 'badge-success' : 'badge-warning' ?>">
-                                                        <?= e($item['rata_rata']) ?>
-                                                    </span>
-                                                <?php else: ?>
-                                                    -
-                                                <?php endif; ?>
-                                            </td>
-                                            <td>
-                                                <a href="?kelas=<?= e($kid) ?>&amp;mapel=<?= e($item['id_mapel']) ?>" class="btn btn-sm btn-outline">Detail</a>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                        <div class="actions" style="align-items: center;">
+                            <span class="badge <?= (int) $k['jumlah_mapel'] > 0 ? 'badge-info' : 'badge-secondary' ?>"><?= e($k['jumlah_mapel']) ?> mapel</span>
+                            <span class="badge badge-secondary"><?= e($k['jumlah_entri']) ?> entri</span>
+                            <?php if ($k['rata_rata'] !== null): ?>
+                                <span class="badge <?= (float) $k['rata_rata'] >= 75 ? 'badge-success' : 'badge-warning' ?>">
+                                    Rata-rata <?= e($k['rata_rata']) ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
                     </section>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
+
+    <?php elseif ($isKelasMapelStep): ?>
+        <div class="card">
+            <div class="toolbar">
+                <div>
+                    <h2 class="card-title" style="margin-bottom: 0.1rem;">Kelas <?= e($selectedKelasName ?: '-') ?></h2>
+                    <span class="page-subtitle">Total: <strong><?= count($kelasMapelList) ?></strong> mata pelajaran</span>
+                </div>
+                <a href="?kelas=<?= e($filterKelas) ?>&amp;view=all" class="btn btn-sm btn-outline">Lihat Semua Entri</a>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Kode</th>
+                            <th>Mata Pelajaran</th>
+                            <th>Guru Pengampu</th>
+                            <th>Siswa Dinilai</th>
+                            <th>Entri</th>
+                            <th>Rata-rata</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($kelasMapelList)): ?>
+                            <tr><td colspan="7">Belum ada pengajaran atau nilai pada kelas ini.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($kelasMapelList as $item): ?>
+                                <tr>
+                                    <td><code><?= e($item['kode_mapel']) ?></code></td>
+                                    <td><strong><?= e($item['nama_mapel']) ?></strong></td>
+                                    <td><?= e($item['nama_guru']) ?></td>
+                                    <td><?= e($item['jumlah_siswa']) ?> siswa</td>
+                                    <td><?= e($item['jumlah_entri']) ?></td>
+                                    <td>
+                                        <?php if ($item['rata_rata'] !== null): ?>
+                                            <span class="badge <?= (float) $item['rata_rata'] >= 75 ? 'badge-success' : 'badge-warning' ?>">
+                                                <?= e($item['rata_rata']) ?>
+                                            </span>
+                                        <?php else: ?>
+                                            -
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <a href="?kelas=<?= e($filterKelas) ?>&amp;mapel=<?= e($item['id_mapel']) ?>" class="btn btn-sm btn-outline">Lihat Nilai</a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
     <?php else: ?>
         <div class="card">

@@ -17,47 +17,85 @@ if (!in_array($semester, [1, 2], true)) {
 }
 
 $kelasOptions = $role !== 'siswa' ? $pdo->query('SELECT id_kelas, nama_kelas FROM kelas ORDER BY nama_kelas')->fetchAll() : [];
+$showGrouped = $role !== 'siswa' && $filterKelas === 0;
+$kelasSummary = [];
+$rows = [];
 
-$sql = "
-    SELECT t.nis, t.nama_siswa, t.nama_kelas, t.nama_mapel,
-           t.tugas, t.uts, t.uas,
-           ROUND(0.30 * t.tugas + 0.30 * t.uts + 0.40 * t.uas, 2) AS nilai_akhir
-    FROM (
-        SELECT s.id_siswa, s.nis, s.nama_siswa, k.id_kelas, k.nama_kelas, m.nama_mapel,
-               MAX(CASE WHEN n.jenis_penilaian = 'tugas' THEN n.skor END) AS tugas,
-               MAX(CASE WHEN n.jenis_penilaian = 'UTS'   THEN n.skor END) AS uts,
-               MAX(CASE WHEN n.jenis_penilaian = 'UAS'   THEN n.skor END) AS uas
-        FROM nilai n
-        JOIN siswa s      ON s.id_siswa      = n.id_siswa
-        JOIN pengajaran p ON p.id_pengajaran = n.id_pengajaran
-        JOIN kelas k      ON k.id_kelas      = s.id_kelas
-        JOIN mapel m      ON m.id_mapel      = p.id_mapel
-        WHERE n.semester = ?
-";
-$params = [$semester];
+if ($showGrouped) {
+    $sqlGroup = "
+        SELECT t.id_kelas, t.nama_kelas, t.tahun_ajaran,
+               COUNT(DISTINCT t.id_siswa) AS jumlah_siswa,
+               COUNT(DISTINCT t.id_mapel) AS jumlah_mapel,
+               ROUND(AVG(CASE WHEN t.tugas IS NOT NULL AND t.uts IS NOT NULL AND t.uas IS NOT NULL
+                              THEN 0.30 * t.tugas + 0.30 * t.uts + 0.40 * t.uas END), 2) AS rata_rata_na
+        FROM (
+            SELECT s.id_siswa, k.id_kelas, k.nama_kelas, k.tahun_ajaran, m.id_mapel,
+                   MAX(CASE WHEN n.jenis_penilaian = 'tugas' THEN n.skor END) AS tugas,
+                   MAX(CASE WHEN n.jenis_penilaian = 'UTS'   THEN n.skor END) AS uts,
+                   MAX(CASE WHEN n.jenis_penilaian = 'UAS'   THEN n.skor END) AS uas
+            FROM nilai n
+            JOIN siswa s      ON s.id_siswa      = n.id_siswa
+            JOIN pengajaran p ON p.id_pengajaran = n.id_pengajaran
+            JOIN kelas k      ON k.id_kelas      = s.id_kelas
+            JOIN mapel m      ON m.id_mapel      = p.id_mapel
+            WHERE n.semester = ?
+    ";
+    $groupParams = [$semester];
+    if ($role === 'guru') {
+        $sqlGroup .= ' AND p.id_guru = ?';
+        $groupParams[] = (int) $user['profile_id'];
+    }
+    $sqlGroup .= '
+            GROUP BY s.id_siswa, k.id_kelas, k.nama_kelas, k.tahun_ajaran, m.id_mapel
+        ) t
+        GROUP BY t.id_kelas, t.nama_kelas, t.tahun_ajaran
+        ORDER BY t.nama_kelas
+    ';
+    $stmtG = $pdo->prepare($sqlGroup);
+    $stmtG->execute($groupParams);
+    $kelasSummary = $stmtG->fetchAll();
+} else {
+    $sql = "
+        SELECT t.nis, t.nama_siswa, t.nama_kelas, t.nama_mapel,
+               t.tugas, t.uts, t.uas,
+               ROUND(0.30 * t.tugas + 0.30 * t.uts + 0.40 * t.uas, 2) AS nilai_akhir
+        FROM (
+            SELECT s.id_siswa, s.nis, s.nama_siswa, k.id_kelas, k.nama_kelas, m.nama_mapel,
+                   MAX(CASE WHEN n.jenis_penilaian = 'tugas' THEN n.skor END) AS tugas,
+                   MAX(CASE WHEN n.jenis_penilaian = 'UTS'   THEN n.skor END) AS uts,
+                   MAX(CASE WHEN n.jenis_penilaian = 'UAS'   THEN n.skor END) AS uas
+            FROM nilai n
+            JOIN siswa s      ON s.id_siswa      = n.id_siswa
+            JOIN pengajaran p ON p.id_pengajaran = n.id_pengajaran
+            JOIN kelas k      ON k.id_kelas      = s.id_kelas
+            JOIN mapel m      ON m.id_mapel      = p.id_mapel
+            WHERE n.semester = ?
+    ";
+    $params = [$semester];
 
-if ($role === 'siswa') {
-    $sql .= ' AND s.id_siswa = ?';
-    $params[] = (int) $user['profile_id'];
-} elseif ($role === 'guru') {
-    $sql .= ' AND p.id_guru = ?';
-    $params[] = (int) $user['profile_id'];
+    if ($role === 'siswa') {
+        $sql .= ' AND s.id_siswa = ?';
+        $params[] = (int) $user['profile_id'];
+    } elseif ($role === 'guru') {
+        $sql .= ' AND p.id_guru = ?';
+        $params[] = (int) $user['profile_id'];
+    }
+
+    if ($filterKelas > 0) {
+        $sql .= ' AND k.id_kelas = ?';
+        $params[] = $filterKelas;
+    }
+
+    $sql .= '
+            GROUP BY s.id_siswa, s.nis, s.nama_siswa, k.id_kelas, k.nama_kelas, m.id_mapel, m.nama_mapel
+        ) t
+        ORDER BY t.nama_kelas, t.nama_siswa, t.nama_mapel
+    ';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll();
 }
-
-if ($filterKelas > 0) {
-    $sql .= ' AND k.id_kelas = ?';
-    $params[] = $filterKelas;
-}
-
-$sql .= '
-        GROUP BY s.id_siswa, s.nis, s.nama_siswa, k.id_kelas, k.nama_kelas, m.id_mapel, m.nama_mapel
-    ) t
-    ORDER BY t.nama_kelas, t.nama_siswa, t.nama_mapel
-';
-
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$rows = $stmt->fetchAll();
 
 require_once dirname(__DIR__, 2) . '/includes/header.php';
 ?>
@@ -65,18 +103,26 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
 <div class="page-header">
     <div>
         <h1 class="page-title">Rekap Nilai Akhir (Q13)</h1>
-        <p class="page-subtitle">Bobot: 30% Tugas + 30% UTS + 40% UAS &mdash; Semester <?= e($semester) ?></p>
+        <p class="page-subtitle">
+            Bobot: 30% Tugas + 30% UTS + 40% UAS &mdash; Semester <?= e($semester) ?>
+            <?= $showGrouped ? ' &bull; Pilih kelas untuk melihat detail nilai akhir.' : '' ?>
+        </p>
     </div>
     <div class="actions no-print">
-        <button type="button" class="btn btn-sm" onclick="window.print()">Cetak Laporan</button>
+        <?php if ($role !== 'siswa' && $filterKelas > 0): ?>
+            <a href="<?= e(url('modules/laporan/nilai_akhir.php?semester=' . $semester)) ?>" class="btn btn-sm btn-outline">&larr; Semua Kelas</a>
+        <?php endif; ?>
+        <?php if (!$showGrouped): ?>
+            <button type="button" class="btn btn-sm" onclick="window.print()">Cetak Laporan</button>
+        <?php endif; ?>
         <?php if ($role !== 'siswa'): ?>
             <a href="<?= e(url('modules/laporan/index.php')) ?>" class="btn btn-sm btn-outline">Kembali</a>
         <?php endif; ?>
     </div>
 </div>
 
-<div class="card">
-    <div class="toolbar no-print">
+<div class="card no-print" style="margin-bottom: 1rem;">
+    <div class="toolbar" style="margin-bottom: 0;">
         <form method="get" action="" class="search-form">
             <select name="semester" class="form-control" style="width: 145px;">
                 <option value="1" <?= $semester === 1 ? 'selected' : '' ?>>Semester 1</option>
@@ -96,8 +142,43 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
 
             <button type="submit" class="btn btn-sm">Tampilkan</button>
         </form>
-        <span class="page-subtitle">Total: <strong><?= count($rows) ?></strong> baris</span>
+        <span class="page-subtitle">
+            <?= $showGrouped
+                ? 'Total: <strong>' . count($kelasSummary) . '</strong> kelas'
+                : 'Total: <strong>' . count($rows) . '</strong> baris' ?>
+        </span>
     </div>
+</div>
+
+<?php if ($showGrouped): ?>
+    <?php if (empty($kelasSummary)): ?>
+        <div class="card">Belum ada data nilai untuk semester <?= e($semester) ?>.</div>
+    <?php else: ?>
+        <div class="grid-2">
+            <?php foreach ($kelasSummary as $k): ?>
+                <section class="card">
+                    <div class="toolbar" style="margin-bottom: 0.65rem;">
+                        <div>
+                            <h2 class="card-title" style="margin-bottom: 0.1rem;">Kelas <?= e($k['nama_kelas']) ?></h2>
+                            <span class="page-subtitle"><?= e($k['tahun_ajaran']) ?></span>
+                        </div>
+                        <a href="?semester=<?= e($semester) ?>&amp;kelas=<?= e($k['id_kelas']) ?>" class="btn btn-sm btn-outline">Lihat Detail</a>
+                    </div>
+                    <div class="actions" style="align-items: center;">
+                        <span class="badge badge-info"><?= e($k['jumlah_siswa']) ?> siswa</span>
+                        <span class="badge badge-secondary"><?= e($k['jumlah_mapel']) ?> mapel</span>
+                        <?php if ($k['rata_rata_na'] !== null): ?>
+                            <span class="badge <?= (float) $k['rata_rata_na'] >= 75 ? 'badge-success' : 'badge-warning' ?>">
+                                Rata-rata <?= e($k['rata_rata_na']) ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                </section>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+<?php else: ?>
+<div class="card">
 
     <div class="table-wrap">
         <table>
@@ -149,5 +230,6 @@ require_once dirname(__DIR__, 2) . '/includes/header.php';
         </table>
     </div>
 </div>
+<?php endif; ?>
 
 <?php require_once dirname(__DIR__, 2) . '/includes/footer.php'; ?>
